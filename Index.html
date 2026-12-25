@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>زلزله‌های اخیر ایران — IRSC</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, Tahoma, sans-serif; margin: 0; padding: 16px 12px 40px; background: #f6f7f9; color: #1f2328; line-height: 1.7; }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    .meta { color: #666; font-size: .85rem; margin-bottom: 16px; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    select { font: inherit; padding: 6px 10px; border: 1px solid #d0d7de; border-radius: 8px; background: #fff; }
+    .card { background: #fff; border: 1px solid #e4e7eb; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+    .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .mag { font-weight: 700; font-size: 1.05rem; padding: 2px 10px; border-radius: 999px; background: #eef2ff; color: #3b4bd6; }
+    .mag.m3 { background: #fff4e5; color: #b45309; }
+    .mag.m4 { background: #ffe8e6; color: #c0392b; }
+    .mag.m5 { background: #f3e0ff; color: #7b2cbf; }
+    .place { font-weight: 600; }
+    .sub { color: #666; font-size: .85rem; margin-top: 4px; }
+    .links a { font-size: .82rem; color: #0969da; text-decoration: none; margin-inline-end: 10px; }
+    footer { margin-top: 24px; font-size: .8rem; color: #666; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>زلزله‌های اخیر ایران</h1>
+  <div class="meta">منبع: IRSC — مجموع: <span id="total">…</span> زمین‌لرزه</div>
+  <div class="controls">
+    <select id="minMag">
+      <option value="0">همه بزرگی‌ها</option>
+      <option value="2.5">بزرگ‌تر از ۲.۵</option>
+      <option value="3">بزرگ‌تر از ۳</option>
+      <option value="3.5">بزرگ‌تر از ۳.۵</option>
+      <option value="4">بزرگ‌تر از ۴</option>
+    </select>
+    <select id="province"><option value="">همه استان‌ها</option></select>
+  </div>
+  <div id="list">در حال بارگذاری…</div>
+  <footer>داده‌ها صرفاً برای استفاده غیرتجاری. لطفاً منبع را ذکر کنید.</footer>
+</div>
+<script>
+const state = { events: [] };
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function magClass(m){return m>=5?'mag m5':m>=4?'mag m4':m>=3?'mag m3':'mag';}
+function render(){
+  const minMag=parseFloat(document.getElementById('minMag').value);
+  const prov=document.getElementById('province').value;
+  const list=state.events.filter(e=>e.mag>=minMag&&(!prov||e.province===prov)).sort((a,b)=>b.time_utc.localeCompare(a.time_utc));
+  const el=document.getElementById('list');
+  if(!list.length){el.textContent='موردی یافت نشد.';return;}
+  el.innerHTML=list.map(e=>`<div class="card">
+    <div class="top"><span class="${magClass(e.mag)}">${e.mag.toFixed(1)}</span>
+    <span class="place">${esc(e.n1_place||e.province||'')}</span></div>
+    <div class="sub">${esc(e.province||'')} — عمق ${e.depth_km} کیلومتر<br>${esc(e.local_text||e.time_utc)}</div>
+    <div class="links">
+      <a href="${esc(e.satellite_url)}" target="_blank">نقشه ماهواره‌ای</a>
+      <a href="${esc(e.bulletin_url)}" target="_blank">بولتن</a>
+      <a href="https://www.google.com/maps?q=${e.lat},${e.lon}" target="_blank">Google Maps</a>
+    </div></div>`).join('');
+}
+async function main(){
+  try{
+    const manifest=await(await fetch('manifest.json')).json();
+    document.getElementById('total').textContent=manifest.total;
+    const all=[];
+    for(const p of manifest.pages){
+      const data=await(await fetch(p.file)).json();
+      if(Array.isArray(data.events))all.push(...data.events);
+    }
+    state.events=all;
+    const provs=[...new Set(all.map(e=>e.province).filter(Boolean))].sort();
+    const sel=document.getElementById('province');
+    provs.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o);});
+    document.getElementById('minMag').addEventListener('change',render);
+    document.getElementById('province').addEventListener('change',render);
+    render();
+  }catch(err){
+    document.getElementById('list').textContent='خطا: '+err.message;
+    console.error(err);
+  }
+}
+main();
+</script>
+</body>
+</html>
